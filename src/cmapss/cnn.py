@@ -29,11 +29,12 @@ class RULCNN(nn.Module):
         return self.head(self.conv(x.transpose(1, 2))).squeeze(-1)
 
 
-def train_cnn(X_tr, y_tr, X_val, y_val, *, dropout=0.2, lr=1e-3, batch=256, max_epochs=60,
-              patience=8, seed=42, y_scale=125.0, verbose=True):
+def train_cnn(X_tr, y_tr, X_val, y_val, *, channels=(32, 64, 64), kernel=5, hidden=64, dropout=0.2,
+              lr=1e-3, batch=256, max_epochs=60, patience=8, seed=42, y_scale=125.0, verbose=True):
     torch.manual_seed(seed)
     np.random.seed(seed)
-    model = RULCNN(X_tr.shape[2], X_tr.shape[1], dropout=dropout)
+    model = RULCNN(X_tr.shape[2], X_tr.shape[1], channels=channels, kernel=kernel, hidden=hidden,
+                   dropout=dropout)
     return fit_sequence_model(model, X_tr, y_tr, X_val, y_val, lr=lr, batch=batch,
                               max_epochs=max_epochs, patience=patience, seed=seed,
                               y_scale=y_scale, verbose=verbose)

@@ -1,0 +1,166 @@
+{
+  "FD001": {
+    "best_config": {
+      "LSTM": {
+        "window": 50,
+        "dropout": 0.3,
+        "lr": 0.003,
+        "batch": 512,
+        "hidden": 64,
+        "layers": 1
+      },
+      "CNN": {
+        "window": 50,
+        "dropout": 0.2,
+        "lr": 0.001,
+        "batch": 128,
+        "channels": [
+          64,
+          128,
+          128
+        ],
+        "kernel": 3,
+        "hidden": 128
+      }
+    },
+    "mean_test_cap": {
+      "LSTM": 13.66,
+      "CNN": 13.94,
+      "HistGB": 12.49,
+      "RandomForest": 12.54
+    },
+    "top2_halfwidth_median": 1.05,
+    "top2_ci_contains0": "5/5",
+    "top2_rho_median": 0.908,
+    "top2_pairs": [
+      "HistGB vs RandomForest: 0.01 \u00b1 0.81",
+      "HistGB vs RandomForest: 0.67 \u00b1 1.20",
+      "RandomForest vs HistGB: 0.14 \u00b1 1.05",
+      "RandomForest vs HistGB: 0.35 \u00b1 1.25",
+      "HistGB vs RandomForest: 0.05 \u00b1 1.01"
+    ]
+  },
+  "FD003": {
+    "best_config": {
+      "LSTM": {
+        "window": 50,
+        "dropout": 0.2,
+        "lr": 0.003,
+        "batch": 128,
+        "hidden": 128,
+        "layers": 2
+      },
+      "CNN": {
+        "window": 40,
+        "dropout": 0.1,
+        "lr": 0.001,
+        "batch": 128,
+        "channels": [
+          32,
+          64,
+          64
+        ],
+        "kernel": 3,
+        "hidden": 64
+      }
+    },
+    "mean_test_cap": {
+      "LSTM": 12.6,
+      "CNN": 12.98,
+      "HistGB": 13.28,
+      "RandomForest": 13.58
+    },
+    "top2_halfwidth_median": 1.95,
+    "top2_ci_contains0": "5/5",
+    "top2_rho_median": 0.724,
+    "top2_pairs": [
+      "CNN vs LSTM: 0.02 \u00b1 1.59",
+      "CNN vs HistGB: 0.52 \u00b1 1.95",
+      "LSTM vs HistGB: 1.01 \u00b1 2.47",
+      "LSTM vs HistGB: 1.09 \u00b1 2.56",
+      "LSTM vs CNN: 0.43 \u00b1 1.55"
+    ]
+  },
+  "FD002": {
+    "best_config": {
+      "LSTM": {
+        "window": 50,
+        "dropout": 0.1,
+        "lr": 0.001,
+        "batch": 256,
+        "hidden": 32,
+        "layers": 2
+      },
+      "CNN": {
+        "window": 50,
+        "dropout": 0.3,
+        "lr": 0.001,
+        "batch": 512,
+        "channels": [
+          32,
+          64,
+          64
+        ],
+        "kernel": 3,
+        "hidden": 128
+      }
+    },
+    "mean_test_cap": {
+      "LSTM": 12.98,
+      "CNN": 13.75,
+      "HistGB": 13.59,
+      "RandomForest": 14.23
+    },
+    "top2_halfwidth_median": 1.48,
+    "top2_ci_contains0": "4/5",
+    "top2_rho_median": 0.706,
+    "top2_pairs": [
+      "LSTM vs CNN: 1.10 \u00b1 0.91",
+      "LSTM vs HistGB: 0.32 \u00b1 1.56",
+      "LSTM vs HistGB: 0.54 \u00b1 1.66",
+      "LSTM vs CNN: 0.45 \u00b1 0.82",
+      "LSTM vs HistGB: 0.28 \u00b1 1.48"
+    ]
+  },
+  "FD004": {
+    "best_config": {
+      "LSTM": {
+        "window": 50,
+        "dropout": 0.3,
+        "lr": 0.003,
+        "batch": 128,
+        "hidden": 64,
+        "layers": 1
+      },
+      "CNN": {
+        "window": 50,
+        "dropout": 0.3,
+        "lr": 0.001,
+        "batch": 128,
+        "channels": [
+          32,
+          64,
+          64
+        ],
+        "kernel": 5,
+        "hidden": 64
+      }
+    },
+    "mean_test_cap": {
+      "LSTM": 13.69,
+      "CNN": 14.82,
+      "HistGB": 16.19,
+      "RandomForest": 16.69
+    },
+    "top2_halfwidth_median": 1.03,
+    "top2_ci_contains0": "2/5",
+    "top2_rho_median": 0.854,
+    "top2_pairs": [
+      "LSTM vs CNN: 1.17 \u00b1 0.88",
+      "LSTM vs CNN: 1.72 \u00b1 1.33",
+      "LSTM vs CNN: 1.03 \u00b1 1.66",
+      "LSTM vs CNN: 1.08 \u00b1 0.94",
+      "LSTM vs CNN: 0.65 \u00b1 1.03"
+    ]
+  }
+}
