@@ -3,8 +3,7 @@ import math
 import numpy as np
 import pytest
 
-from cmapss.conformal import (binned_coverage, conformal_quantile, coverage_spread, normalized_interval,
-                              split_interval)
+from cmapss.conformal import binned_coverage, conformal_quantile, coverage_spread, interval
 
 
 def test_quantile_index():
@@ -21,7 +20,7 @@ def test_marginal_coverage_and_beta_spread(alpha):
     covs = []
     for _ in range(4000):
         e_cal, e_test = rng.standard_t(4, n), rng.standard_t(4, 2000)
-        lo, hi = split_interval(np.zeros(2000), np.abs(e_cal), alpha)
+        lo, hi = interval(np.zeros(2000), conformal_quantile(np.abs(e_cal), alpha))
         covs.append(np.mean((e_test >= lo) & (e_test <= hi)))
     spread = coverage_spread(n, alpha)
     assert np.mean(covs) >= 1 - alpha
@@ -34,11 +33,11 @@ def test_normalized_interval_adapts_width():
     rng = np.random.default_rng(1)
     sig_cal, sig_te = rng.uniform(1, 10, 3000), np.r_[np.full(1000, 1.0), np.full(1000, 10.0)]
     y_cal, y_te = rng.normal(0, sig_cal), rng.normal(0, sig_te)
-    lo, hi = normalized_interval(np.zeros(2000), sig_te, np.abs(y_cal) / sig_cal, 0.1)
+    lo, hi = interval(np.zeros(2000), conformal_quantile(np.abs(y_cal) / sig_cal, 0.1), sig_te)
     cov_small = np.mean((y_te[:1000] >= lo[:1000]) & (y_te[:1000] <= hi[:1000]))
     cov_large = np.mean((y_te[1000:] >= lo[1000:]) & (y_te[1000:] <= hi[1000:]))
     assert cov_small == pytest.approx(0.9, abs=0.03) and cov_large == pytest.approx(0.9, abs=0.03)
-    lo_s, hi_s = split_interval(np.zeros(2000), np.abs(y_cal), 0.1)
+    lo_s, hi_s = interval(np.zeros(2000), conformal_quantile(np.abs(y_cal), 0.1))
     assert np.mean((y_te[1000:] >= lo_s[1000:]) & (y_te[1000:] <= hi_s[1000:])) < 0.8   # 고정 폭은 큰 쪽을 덜 덮음
 
 

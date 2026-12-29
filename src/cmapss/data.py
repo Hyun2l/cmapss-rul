@@ -1,15 +1,9 @@
-"""
-1. 데이터 로드 및 컬럼 정의
-2. 컬럼명/센서명 정의
-"""
-
+"""C-MAPSS 원본 텍스트 로드와 컬럼 정의."""
 import pandas as pd
 
-# RUL = Entire life of the engine (The last cycle) - Current cycle
-
 INDEX_COLS = ["unit", "cycle"]
-SETTING_COLS = ["op_setting1","op_setting2","op_setting3"]
-SENSOR_COLS = [f"sensor_{i}" for i in range(1,22)] # 6th -26th columns (n=21)
+SETTING_COLS = ["op_setting1", "op_setting2", "op_setting3"]
+SENSOR_COLS = [f"sensor_{i}" for i in range(1, 22)]
 ALL_COLS = INDEX_COLS + SETTING_COLS + SENSOR_COLS
 
 SENSOR_NAMES = {
@@ -36,20 +30,20 @@ SENSOR_NAMES = {
     "sensor_21": "W32 (LPT coolant bleed, lbm/s)",
 }
 
-# Phase 1에서 threshold=0.01로 확정된 FD001의 죽은 센서 7개.
+# FD001에서 값이 거의 변하지 않는 센서. 표준편차가 최대 0.0014로, 나머지(최소 0.0375)와 27배 차이 난다 (01_EDA.ipynb).
 FD001_DEAD_SENSORS = [
     "sensor_1", "sensor_5", "sensor_6", "sensor_10",
     "sensor_16", "sensor_18", "sensor_19",
 ]
+FEATURE_COLS = [c for c in SENSOR_COLS if c not in FD001_DEAD_SENSORS]   # 모델 입력: 표준 14개
 
-def load_data(filepath : str) -> pd.DataFrame:
-    df = pd.read_csv(filepath, sep=r"\s+", header=None) # header not exists, no comma, (s+) all lengths of spaces would be separated since - sign in the dataset
-    df = df.iloc[:, :len(ALL_COLS)]
+
+def load_data(filepath) -> pd.DataFrame:
+    df = pd.read_csv(filepath, sep=r"\s+", header=None).iloc[:, :len(ALL_COLS)]
     df.columns = ALL_COLS
     return df
 
-def load_rul_labels(filepath: str):
-    """RUL_FD00X.txt (엔진당 정답 RUL 1개씩, 헤더 없음)을 1차원 배열로 로드."""
+
+def load_rul_labels(filepath):
+    """RUL_FD00X.txt: test 엔진마다 정답 RUL 하나."""
     return pd.read_csv(filepath, sep=r"\s+", header=None).iloc[:, 0].values
-
-

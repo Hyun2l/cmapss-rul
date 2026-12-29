@@ -1,6 +1,6 @@
 """베이스라인(Ridge/RF) vs LSTM vs MC Dropout 비교 실험.
 
-실행: python scripts/run_experiment.py   (먼저 02_preprocessing.ipynb로 data/processed 생성)
+실행: python scripts/run_experiment.py
 
 test 지표는 두 가지로 보고한다.
   - capped: 정답 RUL도 rul_cap(125)으로 자른 값. 학습 라벨과 같은 기준이며 문헌 비교용.
@@ -13,19 +13,16 @@ import numpy as np
 
 from cmapss.config import load_config
 from cmapss.evaluate import coverage, naive_baseline_rmse, phm_score, rmse
+from cmapss.features import prepare
 from cmapss.lstm import mc_dropout_predict, predict, train_lstm
 from cmapss.models import sequences_to_tabular, train_random_forest, train_ridge
 
 cfg = load_config()
-P = cfg["paths"]["processed_dir"]
 RUL_CAP = cfg["preprocess"]["rul_cap"]
 SEED = cfg["preprocess"]["seed"]
 
-load = lambda n: np.load(P / f"{n}.npy")
-X_tr, y_tr = load("X_train"), load("y_train")
-X_va, y_va = load("X_val"), load("y_val")
-X_te, y_te_raw = load("X_test"), load("y_test")
-y_te = np.minimum(y_te_raw, RUL_CAP)
+d = prepare(cfg, cfg["dataset"], SEED)
+X_tr, y_tr, X_va, y_va, X_te, y_te, y_te_raw = d.X_tr, d.y_tr, d.X_va, d.y_va, d.X_te, d.y_cap, d.y_raw
 print(f"train {X_tr.shape}  val {X_va.shape}  test {X_te.shape}")
 print(f"test 정답 중 rul_cap({RUL_CAP}) 초과: {(y_te_raw > RUL_CAP).sum()}대\n")
 
@@ -72,14 +69,14 @@ print(f"  ({results['LSTM']['epochs']} epochs, {results['LSTM']['sec']}s)")
 
 # ---------- MC Dropout ----------
 print("\n[MC Dropout] 100회 샘플링")
-mean, std, _ = mc_dropout_predict(model, X_te, n_samples=100, seed=SEED)
+mean, std = mc_dropout_predict(model, X_te, n_samples=100, seed=SEED)
 z = 1.2816                                   # 80% 구간 (정규 근사)
 lo, hi = mean - z * std, mean + z * std
 results["MC_Dropout"] = {**test_metrics(mean),
                          "coverage80": coverage(y_te, lo, hi),
                          "mean_width": float((hi - lo).mean()),
                          "mean_std": float(std.mean()),
-                         # 불확실성이 실제 오차와 같이 움직이는지 — 불확실성 추정이 쓸모 있는지의 핵심 검증
+                         # 오차가 큰 곳에서 불확실성도 커야 쓸모가 있다
                          "corr_std_vs_abserr": float(np.corrcoef(std, np.abs(mean - y_te))[0, 1])}
 r = results["MC_Dropout"]
 report("MC Dropout", r)
@@ -90,14 +87,12 @@ print(f"  불확실성(std)과 실제 절대오차의 상관 = {r['corr_std_vs_a
 # ---------- RUL 구간별 오차 (열화 말기일수록 중요) ----------
 print("\n[구간별 LSTM 오차, capped 정답 기준]")
 results["LSTM_by_rul"] = {}
-for lo_, hi_ in [(0, 50), (50, 100), (100, RUL_CAP + 1)]:
-    m_ = (y_te >= lo_) & (y_te < hi_)
-    if m_.sum():
-        e = rmse(y_te[m_], pt[m_])
-        results["LSTM_by_rul"][f"{lo_}-{hi_}"] = {"n": int(m_.sum()), "rmse": e}
-        print(f"  실제 RUL {lo_:>3}–{hi_:<3}: n={m_.sum():>3}  RMSE={e:.2f}")
+for a, b in [(0, 50), (50, 100), (100, RUL_CAP + 1)]:
+    m = (y_te >= a) & (y_te < b)
+    e = rmse(y_te[m], pt[m])
+    results["LSTM_by_rul"][f"{a}-{b}"] = {"n": int(m.sum()), "rmse": e}
+    print(f"  실제 RUL {a:>3}–{b:<3}: n={m.sum():>3}  RMSE={e:.2f}")
 
-out = cfg["paths"]["results_dir"]
-out.mkdir(exist_ok=True)
-json.dump(results, open(out / "experiment_results.json", "w"), indent=2, ensure_ascii=False)
-print(f"\n저장: {out / 'experiment_results.json'}")
+out = cfg["paths"]["results_dir"] / "experiment_results.json"
+out.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
+print(f"\n저장: {out}")

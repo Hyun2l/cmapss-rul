@@ -1,11 +1,12 @@
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.preprocessing import MinMaxScaler
 
-from cmapss.features import (add_rul_column, apply_regime_scaler, apply_scaler, fit_regime_scaler,
-                             fit_scaler, regime_keys)
-from cmapss.protocol import (delta_rmse_diff, engine_bootstrap_diff, engines_needed,
-                             gaussian_half_width, rmse_np, selection_summary, truncated_windows)
+from cmapss.evaluate import rmse
+from cmapss.features import add_rul_column, apply_regime_scaler, fit_regime_scaler, regime_keys
+from cmapss.protocol import (delta_rmse_diff, engine_bootstrap_diff, gaussian_half_width,
+                             selection_summary, truncated_windows)
 
 
 def _df(lengths=(40, 50), regimes=1, seed=0):
@@ -28,8 +29,7 @@ def test_single_regime_scaler_equals_global():
     """조건이 하나면 조건별 정규화 = 전역 정규화 (구현 검증용 unit test)."""
     df = _df(regimes=1)
     a = apply_regime_scaler(df, fit_regime_scaler(df, ["s"]), ["s"])
-    b = apply_scaler(df, fit_scaler(df, ["s"]), ["s"])
-    np.testing.assert_allclose(a["s"], b["s"])
+    np.testing.assert_allclose(a[["s"]], MinMaxScaler().fit_transform(df[["s"]]))
 
 
 def test_regime_scaler_removes_condition_offset():
@@ -42,7 +42,7 @@ def test_regime_scaler_removes_condition_offset():
 def test_truncated_windows_label_matches_cut_point():
     df = add_rul_column(_df(lengths=(40,)), rul_cap=1000)
     df["t"] = df["cycle"].astype(float)
-    X, y, units = truncated_windows(df, ["t"], window_size=10, n_per_engine=20,
+    X, y = truncated_windows(df, ["t"], window_size=10, n_per_engine=20,
                                     rng=np.random.default_rng(1))
     assert X.shape == (20, 10, 1)
     # 마지막 윈도우의 마지막 cycle이 t, 그 시점 RUL = 40 - t
@@ -88,11 +88,6 @@ def test_gaussian_half_width_matches_simulation(rho):
     diffs = []
     for s in range(2000):
         y, pa, pb = _paired_errors(n, sigma, rho, seed=s)
-        diffs.append(rmse_np(y, pa) - rmse_np(y, pb))
+        diffs.append(rmse(y, pa) - rmse(y, pb))
     expected_se = gaussian_half_width(sigma, rho, n) / 1.96
     assert abs(np.std(diffs) / expected_se - 1) < 0.08
-
-
-def test_engines_needed_inverts_half_width():
-    n = engines_needed(12.0, 0.9, 0.5)
-    assert gaussian_half_width(12.0, 0.9, n) <= 0.5 < gaussian_half_width(12.0, 0.9, n - 1)
