@@ -38,12 +38,12 @@ notebooks/eda_outputs/
 # 프로젝트 로컬 conda env (VS Code 자동 생성분)
 .conda/
 
-# 생성 산출물 (notebooks/02_preprocessing.ipynb로 재생성)
+# 예전 전처리 노트북이 만들던 파일 (이제 만들지 않음, 지워도 됨)
 data/interim/
 data/processed/
 
-# 판정 실험 동작 확인용 출력
-results/judgement_quick/
+# --quick 동작 확인용 출력
+results/*_quick/
 
 # 앱·도구가 만드는 개인 출력물 (이력서 등) — 저장소에 올리지 않음
 Claude outputs/

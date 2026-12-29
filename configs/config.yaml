@@ -3,8 +3,6 @@ dataset: FD001
 
 paths:
   raw_dir: data/raw
-  interim_dir: data/interim
-  processed_dir: data/processed
   results_dir: results
 
 preprocess:
@@ -12,8 +10,3 @@ preprocess:
   window_size: 30
   val_ratio: 0.2
   seed: 42
-  dead_sensor_threshold: 0.01
-
-evaluate:
-  phm_a_early: 13.0
-  phm_a_late: 10.0

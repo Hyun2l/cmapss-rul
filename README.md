@@ -214,12 +214,11 @@ pip install -e ".[dl]"            # only to run the LSTM / MC Dropout experiment
 
 #### Workflow
 
-1. Run `notebooks/02_preprocessing.ipynb` → creates `data/interim`, `data/processed`
-2. Run `notebooks/03_baseline_models.ipynb` → check baseline performance
-3. `python scripts/run_experiment.py` → baselines + LSTM + MC Dropout
-4. `python scripts/seed_stability.py` → RF vs LSTM over 5 seeds
-5. `python scripts/conformal_experiment.py --subsets FD001 FD002 FD003 FD004 --seeds 5` → `python scripts/conformal_analysis.py` → conformal results and figures
-6. Demo: `pip install -r app/requirements.txt`, then `streamlit run app/streamlit_app.py`
-7. Tests: `pytest`
+1. `notebooks/01_EDA.ipynb` → data exploration, why 7 sensors are dropped
+2. `python scripts/run_experiment.py` → baselines + LSTM + MC Dropout
+3. `python scripts/seed_stability.py` → RF vs LSTM over 5 seeds
+4. `python scripts/conformal_experiment.py --subsets FD001 FD002 FD003 FD004 --seeds 5` → `python scripts/conformal_analysis.py` → conformal results and figures
+5. Demo: `pip install -r app/requirements.txt`, then `streamlit run app/streamlit_app.py`
+6. Tests: `pytest`
 
 </details>

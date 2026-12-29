@@ -22,22 +22,22 @@ def test_add_rul_column_caps_and_ends_at_zero():
 
 def test_split_units_has_no_overlap():
     df = _toy_df(lengths=(5,) * 10)
-    tr, val, tr_u, val_u = split_units(df, val_ratio=0.2, seed=0)
-    assert not set(tr_u) & set(val_u)
-    assert len(val_u) == 2
+    tr, val = split_units(df, val_ratio=0.2, seed=0)
+    assert not set(tr["unit"]) & set(val["unit"])
+    assert val["unit"].nunique() == 2
     assert len(tr) + len(val) == len(df)
 
 
 def test_create_sequences_shapes_and_labels():
     df = add_rul_column(_toy_df(), rul_cap=100)
-    X, y, units = create_sequences(df, ["s"], window_size=5)
+    X, y = create_sequences(df, ["s"], window_size=5)
     # 윈도우 수 = sum(n - w + 1)
     assert X.shape == ((5 - 4) + (8 - 4) + (6 - 4), 5, 1)
     assert y[0] == 0  # unit1 유일한 윈도우는 마지막 cycle에서 끝남
 
 
 def test_create_test_sequences_pads_short_units():
-    X, units = create_test_sequences(_toy_df(), ["s"], window_size=7)
+    X = create_test_sequences(_toy_df(), ["s"], window_size=7)
     assert X.shape == (3, 7, 1)
     assert X[0, 0, 0] == X[0, 2, 0] == 1.0  # unit1(길이 5)은 첫 행으로 패딩
 

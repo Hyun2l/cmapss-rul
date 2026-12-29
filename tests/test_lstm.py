@@ -31,8 +31,7 @@ def test_predict_restores_target_scale():
 def test_mc_dropout_gives_spread_and_is_seeded():
     X, y = _toy_xy()
     model, _ = train_lstm(X, y, X, y, max_epochs=2, patience=2, dropout=0.3, verbose=False)
-    mean1, std1, samples = mc_dropout_predict(model, X, n_samples=20, seed=1)
-    mean2, _, _ = mc_dropout_predict(model, X, n_samples=20, seed=1)
-    assert samples.shape == (20, len(X))
+    mean1, std1 = mc_dropout_predict(model, X, n_samples=20, seed=1)
+    mean2, _ = mc_dropout_predict(model, X, n_samples=20, seed=1)
     assert (std1 > 0).all()                 # dropout이 켜져 있으면 샘플마다 값이 달라야 함
     np.testing.assert_allclose(mean1, mean2)  # 같은 seed면 재현

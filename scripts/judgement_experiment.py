@@ -21,79 +21,53 @@ import time
 
 import numpy as np
 
-from cmapss.config import load_config
-from cmapss.data import FD001_DEAD_SENSORS, SENSOR_COLS, load_data, load_rul_labels
-from cmapss.features import (add_rul_column, apply_regime_scaler, create_sequences,
-                             create_test_sequences, fit_regime_scaler, regime_keys, split_units)
 from cmapss.cnn import train_cnn
+from cmapss.config import load_config
+from cmapss.data import FEATURE_COLS
+from cmapss.evaluate import rmse
+from cmapss.features import prepare
 from cmapss.lstm import predict, train_lstm
 from cmapss.models import sequences_to_tabular, train_hist_gb, train_random_forest, train_ridge
-from cmapss.protocol import rmse_np, truncated_windows
+from cmapss.protocol import truncated_windows
 
-FEATURES = [c for c in SENSOR_COLS if c not in FD001_DEAD_SENSORS]   # 표준 14개
 MODELS = ["Ridge", "RandomForest", "HistGB", "LSTM", "CNN"]
 
 
 def run_one(subset, seed, cfg, quick, out_preds, models=MODELS):
-    raw = cfg["paths"]["raw_dir"]
     pp = cfg["preprocess"]
-    cap, window = pp["rul_cap"], pp["window_size"]
-    for f in (f"train_{subset}.txt", f"test_{subset}.txt", f"RUL_{subset}.txt"):
-        if not (raw / f).exists():
-            raise FileNotFoundError(f"{raw / f} 없음 — CMAPSSData.zip의 {subset} 파일을 data/raw/에 넣으세요")
-
-    train = add_rul_column(load_data(raw / f"train_{subset}.txt"), cap)
-    test = load_data(raw / f"test_{subset}.txt")
-    y_raw = load_rul_labels(raw / f"RUL_{subset}.txt").astype(float)
-    y_cap = np.minimum(y_raw, cap)
-    n_regimes = regime_keys(train).nunique()
-
-    tr, va, _, _ = split_units(train, pp["val_ratio"], seed)
-    scalers = fit_regime_scaler(tr, FEATURES)
-    tr_s, va_s, te_s = (apply_regime_scaler(d, scalers, FEATURES) for d in (tr, va, test))
-
-    X_tr, y_tr, _ = create_sequences(tr_s, FEATURES, window)
-    X_va, y_va, _ = create_sequences(va_s, FEATURES, window)
-    X_vt, y_vt, _ = truncated_windows(va_s, FEATURES, window, n_per_engine=5,
-                                      rng=np.random.default_rng(seed))
-    X_te, _ = create_test_sequences(te_s, FEATURES, window)
-
-    tabs = [sequences_to_tabular(x) for x in (X_tr, X_va, X_vt, X_te)]
-    fits = {
-        "Ridge": lambda: train_ridge(tabs[0], y_tr),
-        "RandomForest": lambda: train_random_forest(tabs[0], y_tr, seed=seed,
-                                                    **({"n_estimators": 50} if quick else {})),
-        "HistGB": lambda: train_hist_gb(tabs[0], y_tr, seed=seed),
+    d = prepare(cfg, subset, seed)
+    X_vt, y_vt = truncated_windows(d.val_df, FEATURE_COLS, pp["window_size"], n_per_engine=5,
+                                   rng=np.random.default_rng(seed))
+    evals = (d.X_va, X_vt, d.X_te)
+    tab_tr, *tab_evals = [sequences_to_tabular(x) for x in (d.X_tr, *evals)]
+    sklearn_fits = {
+        "Ridge": lambda: train_ridge(tab_tr, d.y_tr),
+        "RandomForest": lambda: train_random_forest(tab_tr, d.y_tr, seed=seed, n_estimators=50 if quick else 200),
+        "HistGB": lambda: train_hist_gb(tab_tr, d.y_tr, seed=seed),
     }
-    rows = []
-    for name, fit in fits.items():
-        if name not in models:
-            continue
-        t0 = time.time()
-        m = fit()
-        preds = [m.predict(t) for t in tabs[1:]]
-        rows.append((name, preds, time.time() - t0, None))
-
-    for name, train in (("LSTM", train_lstm), ("CNN", train_cnn)):
-        if name not in models:
-            continue
-        t0 = time.time()
-        net, info = train(X_tr, y_tr, X_va, y_va, seed=seed, y_scale=float(cap), verbose=False,
-                          **({"max_epochs": 8, "patience": 3} if quick else {}))
-        rows.append((name, [predict(net, x) for x in (X_va, X_vt, X_te)], time.time() - t0,
-                     info["epochs_run"]))
+    short = {"max_epochs": 8, "patience": 3} if quick else {}
 
     records = []
-    for name, (p_va, p_vt, p_te), sec, epochs in rows:
+    for name in (m for m in MODELS if m in models):
+        t0, epochs = time.time(), None
+        if name in sklearn_fits:
+            model = sklearn_fits[name]()
+            p_va, p_vt, p_te = (model.predict(t) for t in tab_evals)
+        else:
+            train_net = {"LSTM": train_lstm, "CNN": train_cnn}[name]
+            net, info = train_net(d.X_tr, d.y_tr, d.X_va, d.y_va, seed=seed, y_scale=float(pp["rul_cap"]),
+                                  verbose=False, **short)
+            p_va, p_vt, p_te = (predict(net, x) for x in evals)
+            epochs = info["epochs_run"]
         records.append({
-            "subset": subset, "seed": seed, "model": name, "n_regimes": int(n_regimes),
-            "val_all": rmse_np(y_va, p_va), "val_trunc": rmse_np(y_vt, p_vt),
-            "test_cap": rmse_np(y_cap, p_te), "test_raw": rmse_np(y_raw, p_te),
-            "n_val_all": len(y_va), "n_val_trunc": len(y_vt), "n_test": len(y_cap),
-            "sec": round(sec, 1), "epochs": epochs,
+            "subset": subset, "seed": seed, "model": name, "n_regimes": d.n_regimes,
+            "val_all": rmse(d.y_va, p_va), "val_trunc": rmse(y_vt, p_vt),
+            "test_cap": rmse(d.y_cap, p_te), "test_raw": rmse(d.y_raw, p_te),
+            "n_val_all": len(d.y_va), "n_val_trunc": len(y_vt), "n_test": len(d.y_cap),
+            "sec": round(time.time() - t0, 1), "epochs": epochs,
         })
         out_preds[f"{subset}|{seed}|{name}"] = p_te
-    out_preds[f"{subset}|y_cap"], out_preds[f"{subset}|y_raw"] = y_cap, y_raw
+    out_preds[f"{subset}|y_cap"], out_preds[f"{subset}|y_raw"] = d.y_cap, d.y_raw
     return records
 
 

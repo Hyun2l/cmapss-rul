@@ -22,15 +22,15 @@ import torch
 from sklearn.ensemble import HistGradientBoostingRegressor
 
 from cmapss.config import load_config
-from cmapss.conformal import binned_coverage, conformal_quantile, coverage_spread
-from cmapss.data import FD001_DEAD_SENSORS, SENSOR_COLS, load_data, load_rul_labels
-from cmapss.features import (add_rul_column, apply_regime_scaler, create_sequences,
-                             create_test_sequences, fit_regime_scaler)
+from cmapss.conformal import binned_coverage, conformal_quantile, coverage_spread, interval
+from cmapss.data import FEATURE_COLS
+from cmapss.evaluate import coverage, rmse
+from cmapss.features import (apply_regime_scaler, create_sequences, create_test_sequences,
+                             fit_regime_scaler, last_window, load_subset)
 from cmapss.lstm import mc_dropout_predict, predict, train_lstm
 from cmapss.models import sequences_to_tabular, train_hist_gb
-from cmapss.protocol import rmse_np, truncated_windows
+from cmapss.protocol import truncated_windows
 
-FEATURES = [c for c in SENSOR_COLS if c not in FD001_DEAD_SENSORS]
 ALPHAS = (0.1, 0.2)
 Z = {0.1: 1.6449, 0.2: 1.2816}          # MC Dropout 정규 근사 구간
 N_CUTS, N_REDRAWS, SIGMA_FLOOR = 20, 500, 1.0
@@ -43,25 +43,24 @@ def split3(units, seed, val=0.15, cal=0.25):
 
 
 def all_test_windows(df, window):
-    """test 엔진마다 모든 시점의 마지막 윈도우 (궤적 그림용). 앞이 모자라면 첫 행 반복."""
+    """test 엔진마다 모든 시점의 마지막 윈도우 (궤적 그림용)."""
     X, units, cycles = [], [], []
     for unit, g in df.groupby("unit"):
-        data = g.sort_values("cycle")[FEATURES].to_numpy()
+        data = g.sort_values("cycle")[FEATURE_COLS].to_numpy()
         for end in range(1, len(data) + 1):
-            w = data[max(0, end - window):end]
-            if len(w) < window:
-                w = np.vstack([np.repeat(w[:1], window - len(w), axis=0), w])
-            X.append(w); units.append(unit); cycles.append(end)
+            X.append(last_window(data[:end], window))
+            units.append(unit)
+            cycles.append(end)
     return np.array(X), np.array(units), np.array(cycles)
 
 
-def interval_rows(name, y_cap, y_raw, pred, lo, hi, alpha, extra=None):
+def interval_rows(name, y_cap, y_raw, pred, lo, hi, alpha):
     lo = np.maximum(lo, 0.0)                         # RUL ≥ 0: coverage는 그대로, 폭만 줄어든다
     return {"method": name, "alpha": alpha,
-            "coverage": float(np.mean((y_cap >= lo) & (y_cap <= hi))),
-            "coverage_raw": float(np.mean((y_raw >= lo) & (y_raw <= hi))),
-            "width": float(np.mean(hi - lo)), "rmse": rmse_np(y_cap, pred),
-            "bins": binned_coverage(y_cap, lo, hi), **(extra or {})}
+            "coverage": coverage(y_cap, lo, hi),
+            "coverage_raw": coverage(y_raw, lo, hi),
+            "width": float(np.mean(hi - lo)), "rmse": rmse(y_cap, pred),
+            "bins": binned_coverage(y_cap, lo, hi)}
 
 
 def redraw_coverage(cal_scores, test_scores, alpha, rng):
@@ -76,83 +75,65 @@ def redraw_coverage(cal_scores, test_scores, alpha, rng):
 
 
 def run_one(subset, seed, cfg, quick, keep):
-    raw = cfg["paths"]["raw_dir"]
     cap, window = cfg["preprocess"]["rul_cap"], cfg["preprocess"]["window_size"]
-    train = add_rul_column(load_data(raw / f"train_{subset}.txt"), cap)
-    test = load_data(raw / f"test_{subset}.txt")
-    y_raw = load_rul_labels(raw / f"RUL_{subset}.txt").astype(float)
-    y_cap = np.minimum(y_raw, cap)
-
-    tr_u, va_u, ca_u = split3(train["unit"].unique(), seed)
-    tr, va, ca = (train[train["unit"].isin(s)] for s in (tr_u, va_u, ca_u))
-    scalers = fit_regime_scaler(tr, FEATURES)
-    tr_s, va_s, ca_s, te_s = (apply_regime_scaler(d, scalers, FEATURES) for d in (tr, va, ca, test))
+    train, test, y_raw, y_cap = load_subset(cfg, subset)
+    parts = [train[train["unit"].isin(s)] for s in split3(train["unit"].unique(), seed)]
+    scalers = fit_regime_scaler(parts[0], FEATURE_COLS)
+    tr, va, ca, te = (apply_regime_scaler(d, scalers, FEATURE_COLS) for d in (*parts, test))
+    n_cal = ca["unit"].nunique()
 
     rng = np.random.default_rng(1000 + seed)
-    X_tr, y_tr, _ = create_sequences(tr_s, FEATURES, window)
-    X_va, y_va, _ = create_sequences(va_s, FEATURES, window)
-    X_vt, y_vt, _ = truncated_windows(va_s, FEATURES, window, n_per_engine=N_CUTS, rng=rng)
-    X_ct, y_ct, _ = truncated_windows(ca_s, FEATURES, window, n_per_engine=N_CUTS, rng=rng)
-    X_te, _ = create_test_sequences(te_s, FEATURES, window)
-    n_cal = len(ca_u)
-    tab = {k: sequences_to_tabular(x) for k, x in (("tr", X_tr), ("vt", X_vt), ("ct", X_ct), ("te", X_te))}
+    X_tr, y_tr = create_sequences(tr, FEATURE_COLS, window)
+    X_va, y_va = create_sequences(va, FEATURE_COLS, window)
+    X_vt, y_vt = truncated_windows(va, FEATURE_COLS, window, N_CUTS, rng)
+    X_ct, y_ct = truncated_windows(ca, FEATURE_COLS, window, N_CUTS, rng)
+    X_te = create_test_sequences(te, FEATURE_COLS, window)
+    tab_tr, tab_vt, tab_ct, tab_te = map(sequences_to_tabular, (X_tr, X_vt, X_ct, X_te))
 
-    # ---- HistGB + 오차 모델 ----
-    hgb = train_hist_gb(tab["tr"], y_tr, seed=seed)
-    p = {k: hgb.predict(tab[k]) for k in ("vt", "ct", "te")}
+    # HistGB: σ̂는 검증 엔진의 |잔차|를 예측하는 두 번째 HistGB
+    hgb = train_hist_gb(tab_tr, y_tr, seed=seed)
     err = HistGradientBoostingRegressor(random_state=seed, max_iter=200)
-    err.fit(tab["vt"], np.abs(y_vt - p["vt"]))
-    sig = {k: np.maximum(err.predict(tab[k]), SIGMA_FLOOR) for k in ("ct", "te")}
-    models = {"HistGB": {"pred_ct": p["ct"], "pred_te": p["te"], "sig_ct": sig["ct"], "sig_te": sig["te"]}}
+    err.fit(tab_vt, np.abs(y_vt - hgb.predict(tab_vt)))
 
-    # ---- LSTM + MC Dropout ----
+    def hgb_sigma(tab):
+        return np.maximum(err.predict(tab), SIGMA_FLOOR)
+
+    # LSTM: σ̂는 MC Dropout 표준편차
     net, info = train_lstm(X_tr, y_tr, X_va, y_va, seed=seed, y_scale=float(cap), verbose=False,
                            **({"max_epochs": 6, "patience": 2} if quick else {}))
-    mc_ct, sd_ct, _ = mc_dropout_predict(net, X_ct, n_samples=50, seed=seed)
-    mc_te, sd_te, _ = mc_dropout_predict(net, X_te, n_samples=50, seed=seed)
-    models["LSTM"] = {"pred_ct": predict(net, X_ct), "pred_te": predict(net, X_te),
-                      "sig_ct": np.maximum(sd_ct, 1e-3), "sig_te": np.maximum(sd_te, 1e-3),
-                      "mc_mean_te": mc_te, "mc_sd_te": sd_te}
+    _, sd_ct = mc_dropout_predict(net, X_ct, n_samples=50, seed=seed)
+    mc_te, sd_te = mc_dropout_predict(net, X_te, n_samples=50, seed=seed)
 
-    first = np.arange(n_cal) * N_CUTS                    # 엔진마다 첫 번째 자른 지점 = 기본 calibration
+    # 모델 → (calibration 예측, σ̂, test 예측, σ̂)
+    models = {"HistGB": (hgb.predict(tab_ct), hgb_sigma(tab_ct), hgb.predict(tab_te), hgb_sigma(tab_te)),
+              "LSTM": (predict(net, X_ct), np.maximum(sd_ct, 1e-3), predict(net, X_te), np.maximum(sd_te, 1e-3))}
+
     records = []
-    for mname, m in models.items():
-        r_ct = np.abs(y_ct - m["pred_ct"])
-        r_te = np.abs(y_cap - m["pred_te"])
+    for mname, (p_ct, sig_ct, p_te, sig_te) in models.items():
         for alpha in ALPHAS:
             base = {"subset": subset, "seed": seed, "model": mname, "n_cal": n_cal,
                     "n_test": len(y_cap), "theory": coverage_spread(n_cal, alpha)}
-            q = conformal_quantile(r_ct[first], alpha)
-            records.append({**base, **interval_rows("split", y_cap, y_raw, m["pred_te"],
-                                                    m["pred_te"] - q, m["pred_te"] + q, alpha,
-                {"q": q, "redraw": redraw_coverage(r_ct.reshape(n_cal, N_CUTS), r_te, alpha,
-                                                   np.random.default_rng(seed))})})
-            s_ct, s_te = r_ct / m["sig_ct"], r_te / m["sig_te"]
-            qn = conformal_quantile(s_ct[first], alpha)
-            records.append({**base, **interval_rows("normalized", y_cap, y_raw, m["pred_te"],
-                                                    m["pred_te"] - qn * m["sig_te"],
-                                                    m["pred_te"] + qn * m["sig_te"], alpha,
-                {"q": qn, "redraw": redraw_coverage(s_ct.reshape(n_cal, N_CUTS), s_te, alpha,
-                                                    np.random.default_rng(seed))})})
+            for method, s_ct, s_te in (("split", 1.0, 1.0), ("normalized", sig_ct, sig_te)):
+                cal = (np.abs(y_ct - p_ct) / s_ct).reshape(n_cal, N_CUTS)
+                q = conformal_quantile(cal[:, 0], alpha)      # 기본 calibration: 엔진마다 첫 번째 자른 지점
+                lo, hi = interval(p_te, q, s_te)
+                redraw = redraw_coverage(cal, np.abs(y_cap - p_te) / s_te, alpha, np.random.default_rng(seed))
+                records.append({**base, **interval_rows(method, y_cap, y_raw, p_te, lo, hi, alpha),
+                                "q": q, "redraw": redraw})
             if mname == "LSTM":
-                lo, hi = m["mc_mean_te"] - Z[alpha] * m["mc_sd_te"], m["mc_mean_te"] + Z[alpha] * m["mc_sd_te"]
-                records.append({**base, **interval_rows("mc_dropout", y_cap, y_raw, m["mc_mean_te"],
-                                                        lo, hi, alpha)})
+                lo, hi = interval(mc_te, Z[alpha], sd_te)
+                records.append({**base, **interval_rows("mc_dropout", y_cap, y_raw, mc_te, lo, hi, alpha)})
 
     if seed == 0:                                         # 그림·데모용: seed 0의 test 예측과 HistGB 궤적
-        q_h = {a: conformal_quantile((np.abs(y_ct - models["HistGB"]["pred_ct"]) / sig["ct"])[first], a)
-               for a in ALPHAS}
-        X_all, u_all, c_all = all_test_windows(te_s, window)
-        t_all = sequences_to_tabular(X_all)
         keep[f"{subset}|y_cap"], keep[f"{subset}|y_raw"] = y_cap, y_raw
-        for mname, m in models.items():
-            keep[f"{subset}|{mname}|pred"], keep[f"{subset}|{mname}|sig"] = m["pred_te"], m["sig_te"]
-        keep[f"{subset}|traj|unit"], keep[f"{subset}|traj|cycle"] = u_all, c_all
-        keep[f"{subset}|traj|pred"] = hgb.predict(t_all)
-        keep[f"{subset}|traj|sig"] = np.maximum(err.predict(t_all), SIGMA_FLOOR)
-        keep[f"{subset}|traj|q"] = np.array([q_h[a] for a in ALPHAS])
-        last = test.groupby("unit")["cycle"].max().sort_index().to_numpy()
-        keep[f"{subset}|traj|last_cycle"] = last
+        for mname, (_, _, p_te, sig_te) in models.items():
+            keep[f"{subset}|{mname}|pred"], keep[f"{subset}|{mname}|sig"] = p_te, sig_te
+        X_all, units, cycles = all_test_windows(te, window)
+        tab_all = sequences_to_tabular(X_all)
+        traj = {"unit": units, "cycle": cycles, "pred": hgb.predict(tab_all), "sig": hgb_sigma(tab_all),
+                "q": np.array([r["q"] for r in records if (r["model"], r["method"]) == ("HistGB", "normalized")]),
+                "last_cycle": test.groupby("unit")["cycle"].max().to_numpy()}
+        keep.update({f"{subset}|traj|{k}": v for k, v in traj.items()})
     return records, info["epochs_run"]
 
 
