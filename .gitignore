@@ -44,6 +44,3 @@ data/processed/
 
 # --quick 동작 확인용 출력
 results/*_quick/
-
-# 앱·도구가 만드는 개인 출력물 (이력서 등) — 저장소에 올리지 않음
-Claude outputs/
