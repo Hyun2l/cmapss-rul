@@ -14,7 +14,7 @@ def test_quantile_index():
 
 @pytest.mark.parametrize("alpha", [0.1, 0.2])
 def test_marginal_coverage_and_beta_spread(alpha):
-    """교환 가능한 데이터에서 coverage 평균은 1-α 이상, 흔들림은 Beta 식과 같다."""
+    """교환 가능한 데이터에서 coverage 평균은 1-α 이상, 변동은 Beta 식과 일치."""
     rng = np.random.default_rng(0)
     n = 20
     covs = []
@@ -29,7 +29,7 @@ def test_marginal_coverage_and_beta_spread(alpha):
 
 
 def test_normalized_interval_adapts_width():
-    """오차 크기가 점마다 다르면 정규화 구간이 큰 쪽을 넓게, 작은 쪽을 좁게 덮는다."""
+    """오차 크기가 점마다 다르면 정규화 구간은 큰 쪽을 넓게, 작은 쪽을 좁게 cover."""
     rng = np.random.default_rng(1)
     sig_cal, sig_te = rng.uniform(1, 10, 3000), np.r_[np.full(1000, 1.0), np.full(1000, 10.0)]
     y_cal, y_te = rng.normal(0, sig_cal), rng.normal(0, sig_te)

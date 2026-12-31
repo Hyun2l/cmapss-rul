@@ -5,7 +5,7 @@ import torch.nn as nn
 
 
 class RULLSTM(nn.Module):
-    """LSTM + dropout + 선형 헤드. 마지막 시점의 은닉 상태만 쓴다."""
+    """LSTM + dropout + 선형 헤드. 마지막 시점의 은닉 상태만 사용."""
 
     def __init__(self, n_features: int, hidden: int = 64, layers: int = 2, dropout: float = 0.3):
         super().__init__()
@@ -26,9 +26,9 @@ def train_lstm(X_tr, y_tr, X_val, y_val, *, dropout=0.2, seed=42, **fit_args):
 
 def fit_sequence_model(model, X_tr, y_tr, X_val, y_val, *, lr=3e-3, batch=256, max_epochs=60,
                        patience=8, seed=42, y_scale=125.0, verbose=True):
-    """val RMSE로 early stopping하고 가장 좋았던 가중치를 되돌린다 (LSTM, CNN 공용).
+    """val RMSE로 early stopping, 가장 좋았던 가중치 복원 (LSTM, CNN 공용).
 
-    타깃을 y_scale로 나눠 학습한다. 원래 크기(평균 약 81)로 두면 출력이 입력과 무관한 상수가 된다
+    타깃은 y_scale로 나눠 학습. 원래 크기(평균 약 81)로 두면 출력이 입력과 무관한 상수
     (scripts/diag_target_scaling.py).
     """
     model.y_scale = y_scale
@@ -75,9 +75,9 @@ def predict(model, X):
 
 @torch.no_grad()
 def mc_dropout_predict(model, X, n_samples: int = 100, seed: int = 42):
-    """추론 때도 dropout을 켜고 n_samples번 예측한다. 평균이 예측값, 표준편차가 불확실성."""
+    """추론 때도 dropout을 켠 채 n_samples번 예측. 평균이 예측값, 표준편차가 불확실성."""
     torch.manual_seed(seed)
-    model.train()                                # dropout을 켜 둔다
+    model.train()                                # dropout 켠 상태 유지
     xb = torch.tensor(X, dtype=torch.float32)
     samples = np.stack([model(xb).numpy() * model.y_scale for _ in range(n_samples)])
     return samples.mean(0), samples.std(0)

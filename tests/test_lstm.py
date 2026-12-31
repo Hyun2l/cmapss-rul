@@ -20,7 +20,7 @@ def test_rullstm_output_shape():
 
 
 def test_predict_restores_target_scale():
-    """y_scale로 나눠 학습해도 predict는 원래 단위(사이클)로 되돌려야 한다."""
+    """y_scale로 나눠 학습해도 predict 출력은 원래 단위(사이클)로 복원 필요."""
     X, y = _toy_xy()
     model, _ = train_lstm(X, y, X, y, max_epochs=3, patience=3, y_scale=100.0, verbose=False)
     pred = predict(model, X)

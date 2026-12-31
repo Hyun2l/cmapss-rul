@@ -1,7 +1,7 @@
 """README 그림: 서브셋별 test 1·2등 RMSE 차이와 95% 구간 (seed 10개).
 
 실행: python scripts/plot_resolution.py  → results/figures/test_resolution.png
-구간은 delta method (protocol.delta_rmse_diff). 구간이 0을 넘으면 1·2등을 구분할 수 없다.
+구간은 delta method (protocol.delta_rmse_diff). 구간이 0을 포함하면 1·2등 구분 불가.
 """
 import matplotlib
 matplotlib.use("Agg")

@@ -1,19 +1,19 @@
-"""판정 실험: 검증 방식이 모델 선택을 맞히는가, test가 모델 차이를 구분할 수 있는가.
+"""판정 실험: 검증 방식의 모델 선택 적중 여부, test의 모델 차이 구분 가능 여부 확인.
 
 실행:
   python scripts/judgement_experiment.py --quick                  # FD001, seed 2개, 동작 확인 (수 분)
   python scripts/judgement_experiment.py --subsets FD001 FD002 FD003 FD004 --seeds 10   # 본 실험
   python scripts/judgement_experiment.py --subsets FD001 FD002 FD003 FD004 --models CNN --append
-      # 모델만 추가: 같은 seed면 분할·정규화가 같으므로 기존 결과에 이어 붙인다
+      # 모델만 추가: 같은 seed면 분할·정규화가 같아 기존 결과에 이어 붙이기 가능
 
-각 (서브셋, seed)마다 엔진 단위로 train/val을 나누고 모델 4개를 한 번씩 학습한 뒤,
-같은 모델을 두 가지 검증 방식과 test로 채점한다. 판정은 scripts/judgement_analysis.py.
+각 (서브셋, seed)마다 엔진 단위로 train/val 분할, 모델 4개를 한 번씩 학습,
+같은 모델을 두 가지 검증 방식과 test로 채점. 판정은 scripts/judgement_analysis.py.
 
 고정한 프로토콜 (모든 서브셋 동일):
-  - 센서 14개(표준 세트), 윈도우 30, 학습 라벨 RUL cap 125
-  - 운영조건이 여러 개면 조건별 MinMax(train 엔진에서만 fit), 하나면 전역 MinMax
-  - LSTM/CNN early stopping은 '모든 윈도우' 검증으로 고정 (threat to validity로 보고)
-  - test는 엔진당 마지막 윈도우, 지표는 정답 cap 기준과 원본 기준 둘 다 저장
+  센서 14개(표준 세트), 윈도우 30, 학습 라벨 RUL cap 125
+  운영조건이 여러 개면 조건별 MinMax(train 엔진에서만 fit), 하나면 전역 MinMax
+  LSTM/CNN early stopping은 '모든 윈도우' 검증으로 고정 (threat to validity로 보고)
+  test는 엔진당 마지막 윈도우, 지표는 정답 cap 기준과 원본 기준 둘 다 저장
 """
 import argparse
 import json

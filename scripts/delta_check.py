@@ -1,12 +1,12 @@
-"""delta method 검산: 판정 실험의 test 1·2등 비교에서 닫힌 식 반폭이 bootstrap 반폭과 맞는지.
+"""delta method 검산: 판정 실험의 test 1·2등 비교에서 닫힌 식 반폭과 bootstrap 반폭의 일치 확인.
 
 실행: python scripts/delta_check.py   (먼저 judgement_experiment.py 결과가 있어야 함)
 
 서브셋·seed마다 test 1·2등 모델에 대해
   bootstrap 반폭 / delta method 반폭 / 정규 근사 반폭 1.96*sigma*sqrt((1-rho^2)/n)
-을 비교하고, 반폭을 0.5와 1.0 RMSE로 줄이려면 test 엔진이 몇 대 필요한지 역산한다.
-정규 근사는 오차 꼬리가 두꺼우면(첨도 > 3) 반폭을 작게 잡으므로 역산은 delta 반폭으로 한다.
-seed 사이 차이의 표준편차(논문들이 흔히 보고하는 '± std')도 같이 출력해 크기를 비교한다.
+비교, 반폭을 0.5와 1.0 RMSE로 줄이는 데 필요한 test 엔진 수 역산.
+역산 기준은 delta 반폭 (정규 근사는 오차 꼬리가 두꺼우면(첨도 > 3) 반폭 과소 추정).
+seed 사이 차이의 표준편차(논문들이 흔히 보고하는 '± std')도 크기 비교용으로 함께 출력.
 """
 import json
 

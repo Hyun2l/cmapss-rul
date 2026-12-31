@@ -1,8 +1,8 @@
 """Split conformal 예측 구간.
 
-calibration 점수(|y - ŷ| 또는 |y - ŷ| / σ̂)의 ceil((n+1)(1-α))번째 값을 q로 두면, 새 점이 calibration 점들과
+q = calibration 점수(|y - ŷ| 또는 |y - ŷ| / σ̂)의 ceil((n+1)(1-α))번째 값. 새 점이 calibration 점들과
 교환 가능(exchangeable)할 때 P(y ∈ ŷ ± q) ≥ 1 - α. calibration 추출까지 평균한 보장이라,
-calibration을 하나 고정하면 실제 coverage는 Beta(k, n+1-k)를 따라 흔들린다(coverage_spread).
+calibration을 하나 고정하면 실제 coverage는 Beta(k, n+1-k)를 따라 변동(coverage_spread).
 """
 import math
 
@@ -33,7 +33,7 @@ def coverage_spread(n: int, alpha: float) -> dict:
 
 def binned_coverage(y, lo, hi, edges=(30, 80)) -> list:
     """정답 RUL 구간별 coverage, 그 표준오차 sqrt(c(1-c)/n), 평균 폭."""
-    y, lo, hi = (np.asarray(a, float) for a in (y, lo, hi))      # LSTM 출력은 float32라 평균에서 오차가 쌓인다
+    y, lo, hi = (np.asarray(a, float) for a in (y, lo, hi))      # LSTM 출력이 float32라 평균에서 오차 누적
     bounds = [-np.inf, *edges, np.inf]
     rows = []
     for a, b in zip(bounds[:-1], bounds[1:]):

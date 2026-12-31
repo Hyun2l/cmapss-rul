@@ -1,13 +1,13 @@
-"""판정 실험 분석. 판정 기준은 실험 전에 여기 고정한다 (결과를 보고 바꾸지 않는다).
+"""판정 실험 분석. 판정 기준은 실험 전에 여기 고정 (결과를 본 뒤 변경 금지).
 
 실행: python scripts/judgement_analysis.py [--dir results/judgement] [--threshold 1.0]
 
 기준 A (test 해상도): 서브셋마다, seed별로 test 1·2등 모델의 RMSE 차이에 엔진 단위
-  bootstrap 95% 구간을 구한다. 반폭(half-width)의 중앙값이 --threshold(기본 1.0 RMSE) 이상이면
-  "이 test 세트는 그보다 작은 개선을 구분하지 못한다". threshold는 최근 논문들이 보고한
-  개선폭으로 정한다 (조사 전 임시값 1.0).
+  bootstrap 95% 구간 계산. 반폭(half-width)의 중앙값이 --threshold(기본 1.0 RMSE) 이상이면
+  "이 test 세트로는 그보다 작은 개선 구분 불가". threshold는 최근 논문들이 보고한
+  개선폭 기준 (조사 전 임시값 1.0).
 기준 B (선택 신뢰도): seed별 regret(고른 모델의 test RMSE - test 최적 RMSE)을 두 검증 방식으로
-  비교. 차이 평균 > 0 이고 2 x 표준오차보다 크면 "test처럼 자른 검증이 선택을 개선한다".
+  비교. 차이 평균 > 0 이고 2 x 표준오차보다 크면 "test처럼 자른 검증의 선택 개선" 인정.
 판정: A 또는 B가 서브셋 2개 이상에서 성립하면 GO(논문화), 아니면 NO-GO(기술 보고서로 정리).
 지표는 정답 cap 기준 test RMSE. 원본 기준은 참고로 함께 출력.
 """

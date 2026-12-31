@@ -1,4 +1,4 @@
-"""1D-CNN RUL 예측 (Li et al., 2018 DCNN 계열). 학습 루프는 LSTM과 같다."""
+"""1D-CNN RUL 예측 (Li et al., 2018 DCNN 계열). 학습 루프는 LSTM과 동일."""
 import torch
 import torch.nn as nn
 
@@ -6,7 +6,7 @@ from cmapss.lstm import fit_sequence_model
 
 
 class RULCNN(nn.Module):
-    """시간축 합성곱 + flatten. 윈도우 안의 위치(마지막 시점이 가장 중요)를 살리려고 global pooling을 쓰지 않는다."""
+    """시간축 합성곱 + flatten. 윈도우 안의 위치(마지막 시점이 가장 중요) 보존을 위해 global pooling 미사용."""
 
     def __init__(self, n_features: int, window: int, channels=(32, 64, 64), kernel: int = 5,
                  hidden: int = 64, dropout: float = 0.2):

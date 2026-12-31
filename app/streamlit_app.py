@@ -1,8 +1,8 @@
-"""C-MAPSS RUL 데모: 정비 여부를 예측값으로 정할 때와 conformal 구간 하한으로 정할 때 무엇이 달라지나.
+"""C-MAPSS RUL 데모: 정비 여부를 예측값으로 정할 때와 conformal 구간 하한으로 정할 때의 차이 비교.
 
 실행: streamlit run app/streamlit_app.py
-예측은 scripts/conformal_experiment.py가 미리 계산한 seed 0 결과(results/conformal/seed0_test.npz)를 읽는다.
-앱에서는 모델을 학습하거나 불러오지 않으므로 numpy·pandas·streamlit만 있으면 된다.
+예측은 scripts/conformal_experiment.py가 미리 계산한 seed 0 결과(results/conformal/seed0_test.npz)에서 로드.
+앱에서 모델 학습·로드가 없어 numpy·pandas·streamlit만 필요.
 """
 import json
 from pathlib import Path
@@ -17,7 +17,7 @@ RESULTS = ROOT / "results" / "conformal"
 CAP = 125
 LEVELS = {"90%": 0, "80%": 1}           # seed0_test.npz의 q 순서 = α (0.1, 0.2)
 BLUE = "#2a78d6"
-# 엔진 하나의 결과: 이름 → 색 (범례로 이름이 함께 나가므로 색만으로 구분하지 않는다)
+# 엔진 하나의 결과: 이름 → 색 (범례에 이름 병기: 색에만 의존하지 않는 구분)
 OUTCOMES = {
     "fails soon · both rules open it": "#0ca30c",
     "fails soon · only the interval opens it": "#d03b3b",
@@ -53,7 +53,7 @@ def fleet(keep, subset, level, horizon):
 
 
 def fleet_chart(df, horizon, ink):
-    """엔진 하나 = 세로 막대(구간) + 점(예측) + 검은 눈금(정답). 가로 점선 아래로 구간이 내려오면 연다."""
+    """엔진 하나 = 세로 막대(구간) + 점(예측) + 검은 눈금(정답). 가로 점선 아래로 구간이 내려오면 정비 대상."""
     base = alt.Chart(df).encode(
         x=alt.X("rank:O", title="engines, most urgent first (smallest true RUL on the left)",
                 axis=alt.Axis(labels=False, ticks=False)))

@@ -13,7 +13,7 @@ from cmapss.models import sequences_to_tabular, train_random_forest
 
 cfg = load_config()
 RUL_CAP = cfg["preprocess"]["rul_cap"]
-d = prepare(cfg, cfg["dataset"], cfg["preprocess"]["seed"])       # 분할은 고정하고 모델 seed만 바꾼다
+d = prepare(cfg, cfg["dataset"], cfg["preprocess"]["seed"])       # 분할 고정, 모델 seed만 변경
 Xtr_tab, Xva_tab, Xte_tab = map(sequences_to_tabular, (d.X_tr, d.X_va, d.X_te))
 
 scores = {"RandomForest": [], "LSTM": []}

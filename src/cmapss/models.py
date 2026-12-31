@@ -1,4 +1,4 @@
-"""베이스라인 모델 (sklearn). 윈도우를 요약 통계 표로 펼친 뒤 학습한다."""
+"""베이스라인 모델 (sklearn). 윈도우를 요약 통계 표로 펼친 뒤 학습."""
 import numpy as np
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import Ridge
