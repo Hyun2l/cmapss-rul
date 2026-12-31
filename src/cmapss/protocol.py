@@ -11,9 +11,9 @@ Z95 = 1.96
 
 def truncated_windows(df: pd.DataFrame, feature_cols: list, window_size: int, n_per_engine: int,
                       rng: np.random.Generator, frac=(0.2, 0.97)):
-    """학습에 쓰지 않은 엔진을 test처럼 만든다: 관측 비율 f~U(frac)에서 잘라 마지막 윈도우 하나 (엔진당 n번).
+    """학습에 쓰지 않은 엔진의 test 방식 구성: 관측 비율 f~U(frac)에서 잘라 마지막 윈도우 하나 (엔진당 n번).
 
-    결과는 엔진 번호 순서이고 엔진마다 n_per_engine개씩 붙어 있다.
+    결과는 엔진 번호 순서, 엔진마다 n_per_engine개씩 연속 배치.
     """
     X, y = [], []
     for _, g in df.groupby("unit"):
@@ -37,7 +37,7 @@ def selection_summary(val_scores: dict, test_scores: dict) -> dict:
 
 
 def engine_bootstrap_diff(y, p_a, p_b, n_boot: int = 2000, seed: int = 0) -> dict:
-    """RMSE(a) - RMSE(b)의 95% 구간. 엔진을 복원추출하고, 두 모델에 같은 엔진을 쓴다(paired)."""
+    """RMSE(a) - RMSE(b)의 95% 구간. 엔진 복원추출, 두 모델에 같은 엔진 사용(paired)."""
     rng = np.random.default_rng(seed)
     d = np.empty(n_boot)
     for b in range(n_boot):
@@ -49,9 +49,9 @@ def engine_bootstrap_diff(y, p_a, p_b, n_boot: int = 2000, seed: int = 0) -> dic
 
 
 def delta_rmse_diff(y, p_a, p_b) -> dict:
-    """같은 구간을 bootstrap 없이 닫힌 식으로 (delta method). 엔진끼리 독립이라는 가정만 쓴다.
+    """같은 구간을 bootstrap 없이 닫힌 식으로 (delta method). 가정은 엔진 간 독립뿐.
 
-    a_i, b_i를 제곱오차, R = sqrt(mean)이라 하면 sqrt(u) - sqrt(v)의 1차 근사에서
+    a_i, b_i = 제곱오차, R = sqrt(mean). sqrt(u) - sqrt(v)의 1차 근사에서
         Var(diff) ~= Var(a_i / (2 R_a) - b_i / (2 R_b)) / n.
     """
     y, p_a, p_b = (np.asarray(v, float) for v in (y, p_a, p_b))
@@ -65,6 +65,6 @@ def delta_rmse_diff(y, p_a, p_b) -> dict:
 def gaussian_half_width(sigma: float, rho: float, n: int) -> float:
     """두 모델 오차가 표준편차 sigma, 상관 rho인 정규분포일 때의 반폭.
 
-    위 분산식에 Var(e^2) = 2 sigma^4, Cov(e_a^2, e_b^2) = 2 rho^2 sigma^4를 넣으면 SE = sigma sqrt((1 - rho^2) / n).
+    위 분산식에 Var(e^2) = 2 sigma^4, Cov(e_a^2, e_b^2) = 2 rho^2 sigma^4를 대입하면 SE = sigma sqrt((1 - rho^2) / n).
     """
     return Z95 * sigma * np.sqrt((1 - rho ** 2) / n)

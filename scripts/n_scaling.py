@@ -1,10 +1,10 @@
-"""test 엔진 수 n에 따라 1·2등 RMSE 차이의 흔들림이 1/sqrt(n)으로 줄어드는지 실측 (delta method 검증).
+"""test 엔진 수 n에 따라 1·2등 RMSE 차이의 변동이 1/sqrt(n)으로 줄어드는지 실측 (delta method 검증).
 
 실행: python scripts/n_scaling.py [--subsets FD002 FD004] [--draws 4000]
-train 엔진을 2-fold로 나눠 각 엔진에 '그 엔진을 안 본 모델'의 예측을 만든다. 엔진마다 test처럼
-20개 지점에서 잘라 마지막 윈도우를 예측해 두고, n대를 비복원으로 뽑아(엔진당 자른 지점 하나) RMSE 차이를 잰다.
+train 엔진을 2-fold로 나눠 각 엔진에 '그 엔진을 안 본 모델'의 예측 생성. 엔진마다 test처럼
+20개 지점에서 잘라 마지막 윈도우를 미리 예측, n대를 비복원으로 뽑아(엔진당 자른 지점 하나) RMSE 차이 계산.
 비교: 실측 표준편차 vs delta method SE(뽑을 때마다 계산한 값의 평균).
-유한모집단 보정 sqrt((N-n)/(N-1))도 함께 기록하지만, 자르는 지점을 매번 새로 뽑으므로 모집단이 사실상 무한이라 적용되지 않는다.
+유한모집단 보정 sqrt((N-n)/(N-1))도 함께 기록. 단, 자르는 지점을 매번 새로 뽑아 모집단이 사실상 무한이므로 미적용.
 """
 import argparse
 import json
@@ -37,7 +37,7 @@ def oof_predictions(subset, cfg, seed=0):
         X_tr, y_tr = create_sequences(tr, FEATURE_COLS, window)
         X_ho, y_ho = truncated_windows(ho, FEATURE_COLS, window, CUTS, np.random.default_rng(100 + k))
         tab_tr, tab_ho = sequences_to_tabular(X_tr), sequences_to_tabular(X_ho)
-        # LSTM early stopping용 val: train fold 엔진의 20% (held-out fold는 쓰지 않는다)
+        # LSTM early stopping용 val: train fold 엔진의 20% (held-out fold 미사용)
         tu = np.random.default_rng(seed).permutation(tr.unit.unique())
         in_val = tr.unit.isin(tu[:len(tu) // 5])
         net, _ = train_lstm(*create_sequences(tr[~in_val], FEATURE_COLS, window),
@@ -47,7 +47,7 @@ def oof_predictions(subset, cfg, seed=0):
                       "HistGB": train_hist_gb(tab_tr, y_tr, seed=seed).predict(tab_ho),
                       "RandomForest": train_random_forest(tab_tr, y_tr, seed=seed).predict(tab_ho),
                       "LSTM": predict(net, X_ho)})
-    # truncated_windows는 엔진 번호 순서로 돌려주므로, 두 fold를 붙인 뒤 다시 번호순으로 놓는다
+    # truncated_windows 반환이 엔진 번호 순서라, 두 fold를 붙인 뒤 번호순 재정렬
     order = np.argsort(np.concatenate([np.sort(units[:half]), np.sort(units[half:])]))
     out = {name: np.concatenate([f[name] for f in folds]).reshape(-1, CUTS)[order] for name in folds[0]}
     return out.pop("y"), out

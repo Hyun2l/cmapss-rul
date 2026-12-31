@@ -69,7 +69,7 @@ def _paired_errors(n, sigma, rho, seed):
 
 
 def test_delta_matches_bootstrap():
-    """정규 오차에서 delta method 반폭이 bootstrap 반폭과 10% 안으로 맞는다."""
+    """정규 오차에서 delta method 반폭과 bootstrap 반폭의 차이 10% 이내."""
     y, pa, pb = _paired_errors(400, 12.0, 0.8, seed=1)
     d = delta_rmse_diff(y, pa, pb)
     bs = engine_bootstrap_diff(y, pa, pb, n_boot=4000, seed=1)
@@ -79,10 +79,10 @@ def test_delta_matches_bootstrap():
 
 @pytest.mark.parametrize("rho", [0.0, 0.5, 0.9])
 def test_gaussian_half_width_matches_simulation(rho):
-    """닫힌 식 sigma*sqrt((1-rho^2)/n)이 반복 시뮬레이션의 RMSE 차이 표준편차와 맞는다.
+    """닫힌 식 sigma*sqrt((1-rho^2)/n)이 반복 시뮬레이션의 RMSE 차이 표준편차와 일치.
 
-    rho=0, 0.5에서는 오차 차이의 식 sigma*sqrt(2(1-rho)/n)과 크게 달라 어느 식인지 가려진다
-    (rho=0.9에서는 두 식이 3%밖에 차이 나지 않는다).
+    rho=0, 0.5에서는 오차 차이의 식 sigma*sqrt(2(1-rho)/n)과 크게 달라 어느 식인지 식별 가능
+    (rho=0.9에서는 두 식의 차이 3%뿐).
     """
     n, sigma = 100, 12.0
     diffs = []

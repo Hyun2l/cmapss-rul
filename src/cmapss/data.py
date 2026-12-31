@@ -30,7 +30,7 @@ SENSOR_NAMES = {
     "sensor_21": "W32 (LPT coolant bleed, lbm/s)",
 }
 
-# FD001에서 값이 거의 변하지 않는 센서. 표준편차가 최대 0.0014로, 나머지(최소 0.0375)와 27배 차이 난다 (01_EDA.ipynb).
+# FD001에서 값이 거의 변하지 않는 센서. 표준편차가 최대 0.0014로, 나머지(최소 0.0375)와 27배 차이 (01_EDA.ipynb).
 FD001_DEAD_SENSORS = [
     "sensor_1", "sensor_5", "sensor_6", "sensor_10",
     "sensor_16", "sensor_18", "sensor_19",

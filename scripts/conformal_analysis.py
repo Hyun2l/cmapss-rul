@@ -80,7 +80,7 @@ def plot_engine(keep, out, subset="FD001"):
     pred, sig, q = keep[f"{subset}|traj|pred"], keep[f"{subset}|traj|sig"], keep[f"{subset}|traj|q"][0]
     last, y_raw = keep[f"{subset}|traj|last_cycle"], keep[f"{subset}|y_raw"]
     units = np.unique(unit)
-    # 관측이 길고 마지막 RUL이 작은 엔진: 열화가 보이는 구간 전체가 그림에 들어간다
+    # 관측이 길고 마지막 RUL이 작은 엔진: 열화 구간 전체가 그림에 포함
     cand = [i for i in range(len(units)) if y_raw[i] < 30]
     i = max(cand, key=lambda j: last[j])
     m = unit == units[i]

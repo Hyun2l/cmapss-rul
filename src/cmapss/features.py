@@ -1,4 +1,4 @@
-"""전처리: 원본 텍스트에서 모델 입력 (N, window, F)까지. 전체 순서는 맨 아래 prepare()에 있다."""
+"""전처리: 원본 텍스트에서 모델 입력 (N, window, F)까지. 전체 순서는 맨 아래 prepare() 참고."""
 from types import SimpleNamespace
 
 import numpy as np
@@ -9,13 +9,13 @@ from cmapss.data import FEATURE_COLS, load_data, load_rul_labels
 
 
 def add_rul_column(df: pd.DataFrame, rul_cap: int) -> pd.DataFrame:
-    """RUL = 엔진의 마지막 cycle - 현재 cycle. 열화 신호가 없는 초기 구간은 rul_cap으로 고정한다."""
+    """RUL = 엔진의 마지막 cycle - 현재 cycle. 열화 신호가 없는 초기 구간은 rul_cap으로 고정."""
     last_cycle = df.groupby("unit")["cycle"].transform("max")
     return df.assign(RUL=(last_cycle - df["cycle"]).clip(upper=rul_cap))
 
 
 def split_units(df: pd.DataFrame, val_ratio: float, seed: int):
-    """엔진 단위로 train/val을 나눈다. 행 단위로 나누면 거의 같은 이웃 cycle이 양쪽에 섞여 val이 허위로 좋아진다."""
+    """엔진 단위 train/val 분할. 행 단위 분할은 거의 같은 이웃 cycle이 양쪽에 섞여 val 점수가 허위로 상승."""
     units = df["unit"].unique()
     np.random.RandomState(seed).shuffle(units)
     in_val = df["unit"].isin(units[:int(len(units) * val_ratio)])
@@ -23,14 +23,14 @@ def split_units(df: pd.DataFrame, val_ratio: float, seed: int):
 
 
 def regime_keys(df: pd.DataFrame) -> pd.Series:
-    """운영조건 키. FD001/FD003은 1개, FD002/FD004는 6개. 반올림 규칙이라 KMeans와 달리 항상 같은 결과가 나온다."""
+    """운영조건 키. FD001/FD003은 1개, FD002/FD004는 6개. 반올림 규칙이라 KMeans와 달리 결과가 항상 동일."""
     return (df["op_setting1"].round().astype(int).astype(str) + "_"
             + (df["op_setting2"] * 100).round().astype(int).astype(str) + "_"
             + df["op_setting3"].round().astype(int).astype(str))
 
 
 def fit_regime_scaler(train_df: pd.DataFrame, feature_cols: list) -> dict:
-    """운영조건마다 MinMaxScaler 하나. train 엔진에만 fit한다 (val/test에 fit하면 data leakage)."""
+    """운영조건마다 MinMaxScaler 하나. train 엔진에만 fit (val/test에 fit하면 data leakage)."""
     return {k: MinMaxScaler().fit(g[feature_cols]) for k, g in train_df.groupby(regime_keys(train_df))}
 
 
@@ -47,7 +47,7 @@ def apply_regime_scaler(df: pd.DataFrame, scalers: dict, feature_cols: list) -> 
 
 
 def last_window(data: np.ndarray, window_size: int) -> np.ndarray:
-    """마지막 window_size행. 모자라면 첫 행을 반복해 앞을 채운다."""
+    """마지막 window_size행. 모자라면 첫 행 반복으로 앞부분 padding."""
     w = data[-window_size:]
     return np.vstack([np.repeat(w[:1], window_size - len(w), axis=0), w])
 
@@ -80,7 +80,7 @@ def load_subset(cfg: dict, subset: str):
 
 
 def prepare(cfg: dict, subset: str, seed: int) -> SimpleNamespace:
-    """라벨 → 엔진 단위 분리 → train에만 scaler fit → 윈도우. 이 순서가 data leakage를 막는다."""
+    """라벨 → 엔진 단위 분리 → train에만 scaler fit → 윈도우. data leakage 방지를 위한 순서."""
     window = cfg["preprocess"]["window_size"]
     train, test, y_raw, y_cap = load_subset(cfg, subset)
     tr, va = split_units(train, cfg["preprocess"]["val_ratio"], seed)

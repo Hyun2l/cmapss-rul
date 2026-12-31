@@ -2,9 +2,9 @@
 
 실행: python scripts/run_experiment.py
 
-test 지표는 두 가지로 보고한다.
-  - capped: 정답 RUL도 rul_cap(125)으로 자른 값. 학습 라벨과 같은 기준이며 문헌 비교용.
-  - raw   : RUL_FD001.txt 원본 그대로. 125를 넘는 엔진(100대 중 11대)에서 구조적으로 손해.
+test 지표 두 가지 보고.
+  capped: 정답 RUL도 rul_cap(125)으로 자른 값. 학습 라벨과 같은 기준이며 문헌 비교용.
+  raw   : RUL_FD001.txt 원본 그대로. 125를 넘는 엔진(100대 중 11대)에서 구조적으로 손해.
 """
 import json
 import time
@@ -76,7 +76,7 @@ results["MC_Dropout"] = {**test_metrics(mean),
                          "coverage80": coverage(y_te, lo, hi),
                          "mean_width": float((hi - lo).mean()),
                          "mean_std": float(std.mean()),
-                         # 오차가 큰 곳에서 불확실성도 커야 쓸모가 있다
+                         # 불확실성의 유용 조건: 오차가 큰 곳에서 불확실성도 큼
                          "corr_std_vs_abserr": float(np.corrcoef(std, np.abs(mean - y_te))[0, 1])}
 r = results["MC_Dropout"]
 report("MC Dropout", r)

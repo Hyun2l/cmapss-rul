@@ -1,17 +1,17 @@
-"""Conformal 예측 구간: coverage 보장이 test에서도 성립하는가, RUL 구간별로 고르게 덮는가.
+"""Conformal 예측 구간: test에서의 coverage 보장 성립 여부, RUL 구간별 coverage 균등성 확인.
 
 실행:
   python scripts/conformal_experiment.py --subsets FD001 --seeds 1 --quick   # 동작 확인
   python scripts/conformal_experiment.py --subsets FD001 FD002 FD003 FD004 --seeds 5
 
-각 (서브셋, seed)마다 train 엔진을 엔진 단위로 학습 60% / 검증 15% / calibration 25%로 나눈다.
-  - 학습: HistGB와 LSTM (판정 실험과 같은 전처리: 센서 14개, 윈도우 30, RUL cap 125)
-  - 검증: LSTM early stopping, HistGB 오차 모델(|잔차|를 예측) 학습
-  - calibration: test와 같은 방식으로 엔진마다 임의 지점에서 잘라 마지막 윈도우 하나 → 점수
+각 (서브셋, seed)마다 train 엔진을 엔진 단위로 학습 60% / 검증 15% / calibration 25%로 분할.
+  학습: HistGB와 LSTM (판정 실험과 같은 전처리: 센서 14개, 윈도우 30, RUL cap 125)
+  검증: LSTM early stopping, HistGB 오차 모델(|잔차|를 예측) 학습
+  calibration: test와 같은 방식으로 엔진마다 임의 지점에서 잘라 마지막 윈도우 하나 → 점수
     (모든 슬라이딩 윈도우를 쓰면 초기 수명 구간이 과대 대표되고 같은 엔진의 점수끼리 상관이 있어
-     test 점과 교환 가능하지 않다)
+     test 점과 교환 불가능)
 방법: split(고정 폭), normalized(HistGB: 오차 모델, LSTM: MC Dropout 표준편차), MC Dropout 정규 근사.
-자르는 지점을 다시 뽑아(엔진당 하나, 500회) calibration만 바꿨을 때 test coverage가 얼마나 흔들리는지도 잰다.
+자르는 지점을 다시 뽑아(엔진당 하나, 500회) calibration만 바꿨을 때 test coverage의 변동 폭도 계산.
 """
 import argparse
 import json
@@ -55,7 +55,7 @@ def all_test_windows(df, window):
 
 
 def interval_rows(name, y_cap, y_raw, pred, lo, hi, alpha):
-    lo = np.maximum(lo, 0.0)                         # RUL ≥ 0: coverage는 그대로, 폭만 줄어든다
+    lo = np.maximum(lo, 0.0)                         # RUL ≥ 0: coverage 유지, 폭만 감소
     return {"method": name, "alpha": alpha,
             "coverage": coverage(y_cap, lo, hi),
             "coverage_raw": coverage(y_raw, lo, hi),
